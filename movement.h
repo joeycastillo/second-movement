@@ -137,8 +137,9 @@ typedef enum {
     // EVENT_ALARM_REALLY_LONG_UP, // The alarm button was held for more than 1.5 second, and released.
 
     EVENT_ACCELEROMETER_WAKE,   // The accelerometer has detected motion and woken up.
-    EVENT_SINGLE_TAP,           // Accelerometer detected a single tap. This event is not yet implemented.
-    EVENT_DOUBLE_TAP,           // Accelerometer detected a double tap. This event is not yet implemented.
+    EVENT_SINGLE_TAP,           // Accelerometer detected a single tap.
+    EVENT_DOUBLE_TAP,           // Accelerometer detected a double tap.
+    EVENT_ORIENTATION_CHANGE,   // Accelerometer detected an orientation change.
 } movement_event_type_t;
 
 // Each different timeout type will use a different index when invoking watch_rtc_register_comp_callback
@@ -299,6 +300,8 @@ typedef struct {
     lis2dw_data_rate_t accelerometer_background_rate;
     // threshold for considering the wearer is in motion
     uint8_t accelerometer_motion_threshold;
+    // accelerometer events enabled on the INT1 pin
+    uint8_t accelerometer_int1_sources;
 
     // signal and alarm volumes
     watch_buzzer_volume_t signal_volume;
@@ -397,6 +400,10 @@ void movement_set_alarm_enabled(bool value);
 // if the board has an accelerometer, these functions will enable or disable tap detection.
 bool movement_enable_tap_detection_if_available(bool enable_double_tap);
 bool movement_disable_tap_detection_if_available(void);
+
+// if the board has an accelerometer, these functions will enable or disable orientation change detection.
+bool movement_enable_orientation_detection_if_available(void);
+bool movement_disable_orientation_detection_if_available(void);
 
 // gets and sets the accelerometer data rate in the background
 lis2dw_data_rate_t movement_get_accelerometer_background_rate(void);
