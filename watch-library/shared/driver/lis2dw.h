@@ -123,6 +123,16 @@ typedef enum {
   LIS2DW_WAKEUP_SRC_WAKEUP_Z    = 0b00000001
 } lis2dw_wakeup_source_t;
 
+typedef enum {
+  LIS2DW_6D_SRC_6D_IA = 0b01000000,
+  LIS2DW_6D_SRC_ZH    = 0b00100000,
+  LIS2DW_6D_SRC_ZL    = 0b00010000,
+  LIS2DW_6D_SRC_YH    = 0b00001000,
+  LIS2DW_6D_SRC_YL    = 0b00000100,
+  LIS2DW_6D_SRC_XH    = 0b00000010,
+  LIS2DW_6D_SRC_XL    = 0b00000001
+} lis2dw_6d_source_t;
+
 // Assumes SA0 is high; if low, its 0x18
 #define LIS2DW_ADDRESS (0x19)
 
@@ -398,6 +408,8 @@ void lis2dw_latched_drdy_interrupts(void);
 lis2dw_interrupt_source_t lis2dw_get_interrupt_source(void);
 
 lis2dw_wakeup_source_t lis2dw_get_wakeup_source(void);
+
+lis2dw_6d_source_t lis2dw_get_6d_source(void);
 
 uint8_t lis2dw_get_wakeup_threshold(void);
 

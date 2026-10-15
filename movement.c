@@ -298,6 +298,11 @@ static uint32_t _movement_get_accelerometer_events() {
         printf("Single tap!\r\n");
     }
 
+    if ((int_src & LIS2DW_REG_ALL_INT_SRC_6D_IA) && (movement_state.accelerometer_int1_sources & LIS2DW_CTRL4_INT1_6D)) {
+        accelerometer_events |= 1 << EVENT_ORIENTATION_CHANGE;
+        printf("Orientation change!\r\n");
+    }
+
     return accelerometer_events;
 }
 
@@ -845,30 +850,45 @@ void movement_set_alarm_enabled(bool value) {
     movement_state.alarm_enabled = value;
 }
 
+static void _movement_update_accelerometer_config(void) {
+    if (movement_state.accelerometer_int1_sources & (LIS2DW_CTRL4_INT1_SINGLE_TAP | LIS2DW_CTRL4_INT1_DOUBLE_TAP)) {
+        // ramp data rate up to 400 Hz and high performance mode
+        lis2dw_set_low_noise_mode(true);
+        lis2dw_set_data_rate(LIS2DW_DATA_RATE_HP_400_HZ);
+        lis2dw_set_mode(LIS2DW_MODE_LOW_POWER);
+
+        // Settling time (1 sample duration, i.e. 1/400Hz)
+        delay_ms(3);
+    } else if (movement_state.accelerometer_int1_sources & LIS2DW_CTRL4_INT1_6D) {
+        lis2dw_set_low_noise_mode(false);
+        lis2dw_set_data_rate(LIS2DW_DATA_RATE_50_HZ);
+        lis2dw_set_mode(LIS2DW_MODE_LOW_POWER);
+    } else {
+        // Ramp data rate back down to the usual lowest rate to save power.
+        lis2dw_set_low_noise_mode(false);
+        lis2dw_set_data_rate(movement_state.accelerometer_background_rate);
+        lis2dw_set_mode(LIS2DW_MODE_LOW_POWER);
+    }
+
+    lis2dw_configure_int1(movement_state.accelerometer_int1_sources);
+}
+
 bool movement_enable_tap_detection_if_available(bool enable_double_tap) {
     if (movement_state.has_lis2dw) {
         // configure tap duration threshold and enable Z axis
         lis2dw_configure_tap_threshold(0, 0, 12, LIS2DW_REG_TAP_THS_Z_Z_AXIS_ENABLE);
         lis2dw_configure_tap_duration(2, 2, 2);
 
-        // ramp data rate up to 400 Hz and high performance mode
-        lis2dw_set_low_noise_mode(true);
-        lis2dw_set_data_rate(LIS2DW_DATA_RATE_HP_400_HZ);
-        lis2dw_set_mode(LIS2DW_MODE_LOW_POWER);
-
         if (enable_double_tap) {
             lis2dw_enable_double_tap();
         }
 
-        // Settling time (1 sample duration, i.e. 1/400Hz)
-        delay_ms(3);
-
         // enable tap detection on INT1/A3.
-        uint8_t int1_sources = LIS2DW_CTRL4_INT1_SINGLE_TAP;
+        movement_state.accelerometer_int1_sources |= LIS2DW_CTRL4_INT1_SINGLE_TAP;
         if (enable_double_tap) {
-            int1_sources |= LIS2DW_CTRL4_INT1_DOUBLE_TAP;
+            movement_state.accelerometer_int1_sources |= LIS2DW_CTRL4_INT1_DOUBLE_TAP;
         }
-        lis2dw_configure_int1(int1_sources);
+        _movement_update_accelerometer_config();
 
         return true;
     }
@@ -878,13 +898,33 @@ bool movement_enable_tap_detection_if_available(bool enable_double_tap) {
 
 bool movement_disable_tap_detection_if_available(void) {
     if (movement_state.has_lis2dw) {
-        // Ramp data rate back down to the usual lowest rate to save power.
-        lis2dw_set_low_noise_mode(false);
-        lis2dw_set_data_rate(movement_state.accelerometer_background_rate);
-        lis2dw_set_mode(LIS2DW_MODE_LOW_POWER);
+        movement_state.accelerometer_int1_sources &= ~(LIS2DW_CTRL4_INT1_SINGLE_TAP | LIS2DW_CTRL4_INT1_DOUBLE_TAP);
         lis2dw_disable_double_tap();
         // ...disable Z axis (not sure if this is needed, does this save power?)...
         lis2dw_configure_tap_threshold(0, 0, 0, 0);
+        _movement_update_accelerometer_config();
+
+        return true;
+    }
+
+    return false;
+}
+
+bool movement_enable_orientation_detection_if_available(void) {
+    if (movement_state.has_lis2dw) {
+        movement_state.accelerometer_int1_sources |= LIS2DW_CTRL4_INT1_6D;
+        _movement_update_accelerometer_config();
+
+        return true;
+    }
+
+    return false;
+}
+
+bool movement_disable_orientation_detection_if_available(void) {
+    if (movement_state.has_lis2dw) {
+        movement_state.accelerometer_int1_sources &= ~LIS2DW_CTRL4_INT1_6D;
+        _movement_update_accelerometer_config();
 
         return true;
     }
@@ -1134,6 +1174,7 @@ void app_setup(void) {
         }
 
         if (movement_state.has_lis2dw) {
+            movement_state.accelerometer_int1_sources = 0;  // no INT1 sources enabled
             lis2dw_set_mode(LIS2DW_MODE_LOW_POWER);         // select low power (not high performance) mode
             lis2dw_set_low_power_mode(LIS2DW_LP_MODE_1);    // lowest power mode, 12-bit
             lis2dw_set_low_noise_mode(false);               // low noise mode raises power consumption slightly; we don't need it

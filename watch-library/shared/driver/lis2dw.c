@@ -531,6 +531,14 @@ lis2dw_interrupt_source_t lis2dw_get_interrupt_source(void) {
 #endif
 }
 
+lis2dw_6d_source_t lis2dw_get_6d_source(void) {
+#ifdef I2C_SERCOM
+    return (lis2dw_6d_source_t) watch_i2c_read8(LIS2DW_ADDRESS, LIS2DW_REG_SIXD_SRC);
+#else
+    return 0;
+#endif
+}
+
 uint8_t lis2dw_get_wakeup_threshold(void) {
 #ifdef I2C_SERCOM
     return watch_i2c_read8(LIS2DW_ADDRESS, LIS2DW_REG_WAKE_UP_THS) & 0b00111111;
