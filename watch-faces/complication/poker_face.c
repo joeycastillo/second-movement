@@ -818,7 +818,7 @@ bool poker_face_loop(movement_event_t event, void *context) {
         case EVENT_LIGHT_LONG_PRESS:
             if (game_state == PO_TITLE_SCREEN) {
                 display_win_ratio(state);
-            } else if (game_state == PO_PLAYING) {
+            } else if (game_state == PO_PLAYING && player.selected_pos == POKER_HAND_SIZE) {
                 select_unrank_cards_to_swap();
             } else {
                 movement_illuminate_led();
