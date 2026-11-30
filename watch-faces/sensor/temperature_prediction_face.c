@@ -111,18 +111,6 @@ static void temperature_prediction_face_calculate_ema(temperature_prediction_sta
     }
 }
 
-/// @brief little hack: improve the shown ema value by adding an offset
-static float temperature_prediction_face_improve_ema(temperature_prediction_state_t *state) {
-    float m=0;
-    for (int i=state->buffer.head_index, j=0; j < state->buffer.length; j++, i = (i - 1 + state->buffer.length) % state->buffer.length) {
-        if (state->buffer.data[i] != state->buffer.data[state->buffer.head_index]) {
-            m = state->buffer.data[state->buffer.head_index] - state->buffer.data[i];
-            break;
-        }
-    }
-    return m < 0 ? state->ema - state->ema_error : m > 0 ? state->ema + state->ema_error : state->ema;
-}
-
 // ---------------------------
 // Calculation of coefficient
 // ---------------------------
@@ -240,8 +228,6 @@ static void temperature_prediction_face_update_display_top_left(temperature_pred
         watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "COE", "CO");
     } else if (state->show_real_temperature) {
         watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "TEM", "TE");
-    } else if (state->apply_hack) {
-        watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "HAC", "HC");
     } else {
         watch_display_text_with_fallback(WATCH_POSITION_TOP_LEFT, "EST", "ET");
     }
@@ -371,7 +357,6 @@ void temperature_prediction_face_setup(uint8_t watch_face_index, void ** context
         state->average_count = TEMPERATURE_PREDICTION_DEFAULT_AVERAGE_COUNT;
         state->cap = 30;
         state->show_real_temperature = true;
-        state->apply_hack = false;
     }
 }
 
@@ -402,8 +387,7 @@ bool temperature_prediction_face_loop(movement_event_t event, void *context) {
 
                     temperature_prediction_face_add_to_rolling_buffer(&state->buffer, movement_get_temperature()); 
                     temperature_prediction_face_calculate_ema(state);
-                    float temp_to_show = state->apply_hack ? temperature_prediction_face_improve_ema(state) : state->ema;
-                    temperature_prediction_face_update_display(state, state->show_real_temperature || state->ema == -999 ? state->buffer.data[state->buffer.head_index] : temp_to_show);
+                    temperature_prediction_face_update_display(state, state->show_real_temperature || state->ema == -999 ? state->buffer.data[state->buffer.head_index] : state->ema);
                     break;
                 case temperature_prediction_coefficient:
                         if(watch_rtc_get_date_time().unit.second % 2) watch_set_indicator(WATCH_INDICATOR_SIGNAL);
@@ -480,17 +464,7 @@ bool temperature_prediction_face_loop(movement_event_t event, void *context) {
                     state->show_real_temperature = !state->show_real_temperature;
                     break;
                 case temperature_prediction_running: //toggle "show real temp" 
-                    if(state->show_real_temperature) {
-                        state->show_real_temperature = false;
-                        state->apply_hack = false;
-                    } else if (state->apply_hack) {
-                        state->apply_hack = false;
-                        state->show_real_temperature = true;
-                    } else {
-                        state->apply_hack = true;
-                        state->show_real_temperature = false;
-                    }
-                    
+                    state->show_real_temperature = !state->show_real_temperature;       
                     temperature_prediction_face_update_display_top_left(state);
                     temperature_prediction_face_update_display(state, -999);
                     break;
