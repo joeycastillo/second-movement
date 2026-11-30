@@ -294,7 +294,7 @@ static void temperature_prediction_face_advance_settings(temperature_prediction_
         for (int i = 0; i < 8 - state->settings_state; i++) step *= 10;
         coeff += ((coeff / step) % 10 == 9 ? -9 * step : step);
         state->coefficient = ((float)coeff) / 100000;
-    } else if (state->settings_state == 10) { //start coefficient calculation
+    } else if (state->settings_state == 9) { //start coefficient calculation
         state->start_coefficient_calculation = !state->start_coefficient_calculation;
     }
 }
