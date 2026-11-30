@@ -27,10 +27,84 @@
 #include "movement.h"
 
 /*
- * A DESCRIPTION OF YOUR WATCH FACE
+ * TEMPERATURE PREDICTION
  *
- * and a description of how use it
+ * A watch worn on the wrist is warmed by the body, so its temperature sensor
+ * reads too high. This face compensates for that: it records the sensor
+ * readings and uses Newton's law of cooling to estimate the ambient
+ * temperature the watch is converging to, long before the sensor itself
+ * has reached it.
  *
+ * ESTIMATION
+ *
+ *   1. While running, the face takes one sensor reading per second and keeps
+ *      the most recent BUF readings in a rolling buffer.
+ *
+ *   2. Every second, the end temperature is calculated from the buffer with a
+ *      least-squares fit of Newton's law of cooling, using the stored heat
+ *      transfer coefficient.
+ *
+ *   3. The end temperatures are smoothed with an exponential moving average
+ *      over AVG periods. This is the displayed estimate. The moving average of
+ *      its deviation from the raw estimates is shown as the error.
+ *
+ * DISPLAY
+ *
+ *   TEM  Top left. Showing the raw sensor temperature.
+ *   EST  Top left. Showing the estimated ambient temperature. The top right
+ *        shows the error in tenths of a degree (99 max). A large number
+ *        means that the estimate is not yet stable.
+ *   COE  Top left. Coefficient calculation is running or being edited.
+ *
+ *   The SIGNAL indicator blinks while measuring. Temperatures are shown in
+ *   Celsius or Fahrenheit, depending on the UNI setting.
+ *
+ * COEFFICIENT CALCULATION
+ *
+ *   The heat transfer coefficient depends on the watch and how it is worn, so
+ *   it can be measured. Take the watch off the wrist, warm it up, and start
+ *   the calculation.
+ *
+ *   1. One reading per minute is stored (up to 120 minutes). The top right
+ *      shows the number of stored readings.
+ *
+ *   2. After at least 5 minutes, the watch checks whether the temperature has
+ *      been constant (max-min <= 0.1 degrees) for the last 5 minutes. If so,
+ *      the watch has reached ambient temperature.
+ *
+ *   3. The coefficient is then calculated by a linear regression of the
+ *      logarithmic cooling curve. The first 5 minutes and all readings
+ *      within 2 degrees of the end temperature are ignored, because the
+ *      heat flow is unstable there. The result is stored and shown with
+ *      5 decimal places, limited to 0 .. 9.99999.
+ *
+ *   If the buffer fills up before equilibrium is reached, FULL is shown
+ *   and the old coefficient is kept.
+ *
+ * BUTTONS
+ *
+ *   ALARM press       Toggle between raw (TEM) and estimated (EST) temperature.
+ *                     When stopped (FULL / finished coefficient calculation),
+ *                     restart temperature logging.
+ *   ALARM long press  Restart logging and clear the buffer. During coefficient
+ *                     calculation: abort it and start logging.
+ *   LIGHT press       Turn on the LED.
+ *   LIGHT long press  Open settings. In settings: leave them and start
+ *                     logging, or the coefficient calculation if selected.
+ *
+ * SETTINGS
+ *
+ *   LIGHT press steps through the settings, ALARM press changes the value,
+ *   ALARM long press changes it quickly. The selected value blinks.
+ *   After the last setting, logging is started.
+ *
+ *   BU  Buffer size, 2 .. 120 readings. More readings give a more stable
+ *       estimate, but react more slowly and need more time to start.
+ *   AV  Average count, 1 .. 120 periods of the moving average.
+ *   UN  Unit, Celsius or Fahrenheit. Applies to the whole watch.
+ *   CO  Heat transfer coefficient, one digit at a time (6 digits, 0.00000
+ *       .. 9.99999).
+ *   CO  CALC, y/n. Start the coefficient calculation when leaving settings.
  */
 
 typedef enum {
