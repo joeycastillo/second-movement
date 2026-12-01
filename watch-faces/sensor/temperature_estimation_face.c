@@ -25,7 +25,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
-#include "temperature_prediction_face.h"
+#include "temperature_estimation_face.h"
 
 // Default initial values
 #define TEMPERATURE_ESTIMATION_DEFAULT_COEFFICIENT 0.002F //default coefficient
