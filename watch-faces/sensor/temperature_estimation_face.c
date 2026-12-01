@@ -403,20 +403,18 @@ bool temperature_estimation_face_loop(movement_event_t event, void *context) {
                     break;
             }
             break;
+        case EVENT_LIGHT_BUTTON_UP:
+            if (state->mode != temperature_estimation_setting) {
+                movement_illuminate_led();
+            }
+            break;
         case EVENT_LIGHT_BUTTON_DOWN:
-            switch (state->mode) {
-                case temperature_estimation_running:
-                case temperature_estimation_coefficient:              
-                case temperature_estimation_waiting:
-                    movement_illuminate_led();
-                    break;
-                case temperature_estimation_setting: // flip through settings
-                    state->settings_state++;
-                    if (!temperature_estimation_face_display_settings(state, event.subsecond)) { //last setting
-                        movement_request_tick_frequency(1);
-                        temperature_estimation_face_start_logging(state, state->start_coefficient_calculation);
-                    }
-                    break;
+            if (state->mode == temperature_estimation_setting) { // flip through settings
+                state->settings_state++;
+                if (!temperature_estimation_face_display_settings(state, event.subsecond)) { //last setting
+                    movement_request_tick_frequency(1);
+                    temperature_estimation_face_start_logging(state, state->start_coefficient_calculation);
+                }
             }
             break;
         case EVENT_LIGHT_LONG_PRESS:
