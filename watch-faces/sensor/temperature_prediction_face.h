@@ -27,7 +27,7 @@
 #include "movement.h"
 
 /*
- * TEMPERATURE PREDICTION
+ * TEMPERATURE ESTIMATION
  *
  * A watch worn on the wrist is warmed by the body, so its temperature sensor
  * reads too high. This face compensates for that: it records the sensor
@@ -40,20 +40,21 @@
  *   1. While running, the face takes one sensor reading per second and keeps
  *      the most recent BUF readings in a rolling buffer.
  *
- *   2. Every second, the end temperature is calculated from the buffer with a
+ *   2. Every second, the ambient temperature is calculated from the buffer with a
  *      least-squares fit of Newton's law of cooling, using the stored heat
  *      transfer coefficient.
  *
- *   3. The end temperatures are smoothed with an exponential moving average
- *      over AVG periods. This is the displayed estimate. The moving average of
- *      its deviation from the raw estimates is shown as the error.
+ *   3. The calculated ambient temperatures are smoothed with an exponential
+ *      moving average over AVG periods. This is the estimated ambient
+ *      temperature that is displayed. The moving average of its deviation from
+ *      the calculated ambient temperatures is shown as the error.
  *
  * DISPLAY
  *
  *   TEM  Top left. Showing the raw sensor temperature.
  *   EST  Top left. Showing the estimated ambient temperature. The top right
  *        shows the error in tenths of a degree (99 max). A large number
- *        means that the estimate is not yet stable.
+ *        means that the estimation is not yet stable.
  *   COE  Top left. Coefficient calculation is running or being edited.
  *
  *   The SIGNAL indicator blinks while measuring. Temperatures are shown in
@@ -70,11 +71,11 @@
  *
  *   2. After at least 5 minutes, the watch checks whether the temperature has
  *      been constant (max-min <= 0.1 degrees) for the last 5 minutes. If so,
- *      the watch has reached ambient temperature.
+ *      the watch has reached the ambient temperature.
  *
  *   3. The coefficient is then calculated by a linear regression of the
  *      logarithmic cooling curve. The first 5 minutes and all readings
- *      within 2 degrees of the end temperature are ignored, because the
+ *      within 2 degrees of the ambient temperature are ignored, because the
  *      heat flow is unstable there. The result is stored and shown with
  *      5 decimal places, limited to 0 .. 9.99999.
  *
@@ -99,7 +100,7 @@
  *   After the last setting, logging is started.
  *
  *   BU  Buffer size, 2 .. 120 readings. More readings give a more stable
- *       estimate, but react more slowly and need more time to start.
+ *       estimation, but react more slowly and need more time to start.
  *   AV  Average count, 1 .. 120 periods of the moving average.
  *   UN  Unit, Celsius or Fahrenheit. Applies to the whole watch.
  *   CO  Heat transfer coefficient, one digit at a time (6 digits, 0.00000
@@ -108,26 +109,26 @@
  */
 
 typedef enum {
-    temperature_prediction_waiting,
-    temperature_prediction_running,
-    temperature_prediction_setting,
-    temperature_prediction_coefficient
-} temperature_prediction_mode_t;
+    temperature_estimation_waiting,
+    temperature_estimation_running,
+    temperature_estimation_setting,
+    temperature_estimation_coefficient
+} temperature_estimation_mode_t;
 
 typedef struct {
     float *data;             // the data points
     int length;              // current number of valid entries in the buffer
     int head_index;          // index of the most recent entry (-1 when empty)
     int max;                 // maximum capacity of the buffer
-} temperature_prediction_rolling_buffer_t; //rolling buffer
+} temperature_estimation_rolling_buffer_t; //rolling buffer
 
 typedef struct {
-    temperature_prediction_rolling_buffer_t buffer; // rolling buffer holding recent raw temperature samples
-    float ema;                          // exponential moving average of the calculated end temperatures
-    float ema_error;                    // exponential moving average of the deviation of ema and the calculated end temperature
-    temperature_prediction_mode_t mode; // current mode (waiting, running, setting, coefficient calculation, ...)
+    temperature_estimation_rolling_buffer_t buffer; // rolling buffer holding recent raw temperature samples
+    float ema;                          // exponential moving average of the calculated ambient temperatures
+    float ema_error;                    // exponential moving average of the deviation of ema and the calculated ambient temperature
+    temperature_estimation_mode_t mode; // current mode (waiting, running, setting, coefficient calculation, ...)
     uint8_t settings_state;             // selected setting when in settings mode
-    bool show_real_temperature;         // if true: show the raw temperature, not the calculated one 
+    bool show_real_temperature;         // if true: show the raw temperature, not the estimated one 
     bool quick_ticks_running;           // if true: the user is holding down button to quickly advance through settings
     
     // settings
@@ -135,17 +136,17 @@ typedef struct {
     int buffer_size;                    // how many raw datapoints shall be used for the estimation
     int average_count;                  // time periods for ema
     bool start_coefficient_calculation; // to start the coefficient calculation process
-} temperature_prediction_state_t;
+} temperature_estimation_state_t;
 
-void temperature_prediction_face_setup(uint8_t watch_face_index, void ** context_ptr);
-void temperature_prediction_face_activate(void *context);
-bool temperature_prediction_face_loop(movement_event_t event, void *context);
-void temperature_prediction_face_resign(void *context);
+void temperature_estimation_face_setup(uint8_t watch_face_index, void ** context_ptr);
+void temperature_estimation_face_activate(void *context);
+bool temperature_estimation_face_loop(movement_event_t event, void *context);
+void temperature_estimation_face_resign(void *context);
 
-#define temperature_prediction_face ((const watch_face_t){ \
-    temperature_prediction_face_setup, \
-    temperature_prediction_face_activate, \
-    temperature_prediction_face_loop, \
-    temperature_prediction_face_resign, \
+#define temperature_estimation_face ((const watch_face_t){ \
+    temperature_estimation_face_setup, \
+    temperature_estimation_face_activate, \
+    temperature_estimation_face_loop, \
+    temperature_estimation_face_resign, \
     NULL, \
 })
