@@ -60,4 +60,6 @@ SRCS += \
   ./watch-faces/clock/solar_time_face.c \
   ./watch-faces/complication/tide_face.c \
   ./watch-faces/clock/world_clock2_face.c \
+  ./watch-faces/complication/currency_face.c \
+  ./watch-faces/complication/currency_face_logic.c \
 # New watch faces go above this line.
