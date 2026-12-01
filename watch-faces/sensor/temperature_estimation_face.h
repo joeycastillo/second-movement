@@ -38,7 +38,9 @@
  * ESTIMATION
  *
  *   1. While running, the face takes one sensor reading per second and keeps
- *      the most recent BUF readings in a rolling buffer.
+ *      the most recent BUF readings in a rolling buffer. Until the buffer
+ *      holds 10 readings (or is full, for a smaller BUF), the raw sensor
+ *      temperature is shown under the EST label.
  *
  *   2. Every second, the ambient temperature is calculated from the buffer with a
  *      least-squares fit of Newton's law of cooling, using the stored heat
@@ -80,7 +82,10 @@
  *      5 decimal places, limited to 0 .. 9.99999.
  *
  *   If the buffer fills up before equilibrium is reached, FULL is shown
- *   and the old coefficient is kept.
+ *   and the old coefficient is kept. If the readings do not allow a valid
+ *   coefficient (for example the watch already was at ambient temperature,
+ *   so too few readings remain), FAIL is shown and the old coefficient is
+ *   kept.
  *
  * BUTTONS
  *

@@ -111,6 +111,7 @@ static void temperature_estimation_face_calculate_ema(temperature_estimation_sta
 // ---------------------------
 
 /// @brief calculate heat transfer coefficient of Newtons law of cooling, using all points and performing a linear regression of the transformed logarithmic curve
+/// @return the coefficient, or 0 if the data does not allow a valid one (e.g. too few usable points or no cooling)
 static float temperature_estimation_face_calculate_coefficient_with_linear_regression(temperature_estimation_rolling_buffer_t *buffer, int ambient_temp_cnt, int ignore_start_cnt, float ignore_delta_temp) {
     //determine ambient temperature
     float temp_ambient = 0;
@@ -126,11 +127,11 @@ static float temperature_estimation_face_calculate_coefficient_with_linear_regre
     float sum_xy = 0;
     int n = 0; 
     for (int i = ignore_start_cnt; i < buffer->length; i++) {
-        if (fabs(buffer->data[i] - temp_ambient) <= ignore_delta_temp) {
+        if (fabsf(buffer->data[i] - temp_ambient) <= ignore_delta_temp) {
             break; //temperature is near ambient temperature, becoming unstable
         } else {
             float x = (i - ignore_start_cnt) * 60.0; //x = delta time in seconds
-            float y = logf(buffer->data[i] - temp_ambient); //y = ln(T - Tambient)
+            float y = logf(fabsf(buffer->data[i] - temp_ambient)); //y = ln(|T - Tambient|), also valid when heating up
             sum_x += x;
             sum_y += y;
             sum_xx += x * x;
@@ -139,8 +140,10 @@ static float temperature_estimation_face_calculate_coefficient_with_linear_regre
         }
     }
 
-    if (n * sum_xx - sum_x * sum_x == 0) return 0;
-    else return (float)(-((n * sum_xy - sum_x * sum_y) / (n * sum_xx - sum_x * sum_x)));
+    float denominator = n * sum_xx - sum_x * sum_x; // 0 if n < 2
+    if (denominator == 0) return 0;
+    float result = -((n * sum_xy - sum_x * sum_y) / denominator);
+    return result > 0 ? result : 0; // also rejects NaN
 }
 
 /// @brief check if max-min of the last n values of buffer is <= TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_TRESHOLD, with n = TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_MINUTES
@@ -382,16 +385,16 @@ bool temperature_estimation_face_loop(movement_event_t event, void *context) {
                                 break;
                             } else if (state->buffer.length >= TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_MINUTES) { //only after n minutes
                                 if (temperature_estimation_face_equilibrium_reached(&state->buffer)) { //temperature is stable: stop calculation
-                                    state->coefficient = temperature_estimation_face_calculate_coefficient_with_linear_regression(&state->buffer, TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_MINUTES, TEMPERATURE_ESTIMATION_CALCULATION_IGNORE_START_MINUTES, TEMPERATURE_ESTIMATION_CALCULATION_AMBIENT_TEMP_DELTA);
-                                    //coefficient must be positive and shall only have 1 integer place and 5 decimal places, otherwise we can not properly show it 
-                                    state->coefficient = roundf(state->coefficient * 100000.0f) / 100000.0f;
-                                    if (state->coefficient < 0) {
-                                        state->coefficient = 0;
-                                    } else if (state->coefficient > 9.99999) {
-                                        state->coefficient = 9.99999;
-                                    }
                                     state->mode = temperature_estimation_waiting;
-                                    temperature_estimation_face_display_coefficient(state->coefficient);
+                                    float new_coefficient = temperature_estimation_face_calculate_coefficient_with_linear_regression(&state->buffer, TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_MINUTES, TEMPERATURE_ESTIMATION_CALCULATION_IGNORE_START_MINUTES, TEMPERATURE_ESTIMATION_CALCULATION_AMBIENT_TEMP_DELTA);
+                                    //coefficient shall only have 1 integer place and 5 decimal places, otherwise we can not properly show it
+                                    new_coefficient = fminf(roundf(new_coefficient * 100000.0f) / 100000.0f, 9.99999f);
+                                    if (new_coefficient > 0) {
+                                        state->coefficient = new_coefficient;
+                                        temperature_estimation_face_display_coefficient(state->coefficient);
+                                    } else { //calculation failed: keep the old coefficient
+                                        watch_display_text_with_fallback(WATCH_POSITION_BOTTOM, "FAIL  ", " FAIL ");
+                                    }
                                     break;
                                 }
                             }
