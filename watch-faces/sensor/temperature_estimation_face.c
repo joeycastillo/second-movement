@@ -35,7 +35,7 @@
 // Constants for showing the estimated temperature
 #define TEMPERATURE_ESTIMATION_BUFFER_SIZE_MAX 120 //max buffer size for temperature values
 #define TEMPERATURE_ESTIMATION_AVERAGING_MAX 120 //max sample count for averaging
-#define TEMPERATURE_ESTIMATION_MIN_SAMPLES 10 //minimum number of buffered samples before the first estimate is shown.
+#define TEMPERATURE_ESTIMATION_START_DELTA 0.2f //temperature change in Celsius before starting estimation
 
 // Constants for coefficient calculation
 #define TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_MINUTES 5 //defines how long the temperature shall be constant to determine that equilibrium has been reached.
@@ -98,7 +98,9 @@ static float temperature_estimation_face_calculate_ambient_temperature(temperatu
 
 /// @brief calculate the exponential moving average of the ambient temperature, and the error of the ambient temperature
 static void temperature_estimation_face_calculate_ema(temperature_estimation_state_t *state) {
-    if (state->buffer.length >= TEMPERATURE_ESTIMATION_MIN_SAMPLES) { 
+    temperature_estimation_rolling_buffer_t *buffer = &state->buffer;
+    if (buffer->length > 0 && (state->ema != -999 || buffer->length == buffer->max || fabsf(buffer->data[buffer->head_index] - buffer->data[0]) > TEMPERATURE_ESTIMATION_START_DELTA)) {
+        // start determining ambient temperature when we collected enough samples for a first estimation
         float ambient_temperature = temperature_estimation_face_calculate_ambient_temperature(&state->buffer, state->coefficient);
         float alpha = 2.0f / (state->average_count + 1); // Alpha = 2 / (N + 1), where N is the number of periods
         state->ema = state->ema == -999 ? ambient_temperature : ((ambient_temperature * alpha) + (state->ema * (1 - alpha))); //EMA = (Value * Alpha) + (EMA_Before * (1 - Alpha))        
@@ -287,7 +289,7 @@ static bool temperature_estimation_face_display_settings(temperature_estimation_
 /// @param forward true to increment, false to decrement
 static void temperature_estimation_face_advance_settings(temperature_estimation_state_t *state) {
     if (state->settings_state == 0) { //buffer size
-        state->buffer_size = state->buffer_size + 1 > TEMPERATURE_ESTIMATION_BUFFER_SIZE_MAX ? TEMPERATURE_ESTIMATION_MIN_SAMPLES : state->buffer_size + 1;
+        state->buffer_size = state->buffer_size + 1 > TEMPERATURE_ESTIMATION_BUFFER_SIZE_MAX ? 2 : state->buffer_size + 1;
     } else if (state->settings_state == 1) { //average count
         state->average_count = state->average_count + 1 > TEMPERATURE_ESTIMATION_AVERAGING_MAX ? 1 : state->average_count + 1;
     } else if (state->settings_state == 2) { //units
