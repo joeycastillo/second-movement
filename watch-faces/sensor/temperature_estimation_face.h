@@ -39,7 +39,7 @@
  *
  *   1. While running, the face takes one sensor reading per second and keeps
  *      the most recent BUF readings in a rolling buffer. Until the buffer
- *      holds 10 readings (or is full, for a smaller BUF), the raw sensor
+ *      holds 10 readings, the raw sensor
  *      temperature is shown under the EST label.
  *
  *   2. Every second, the ambient temperature is calculated from the buffer with a
@@ -104,7 +104,7 @@
  *   ALARM long press changes it quickly. The selected value blinks.
  *   After the last setting, logging is started.
  *
- *   BU  Buffer size, 2 .. 120 readings. More readings give a more stable
+ *   BU  Buffer size, 10 .. 120 readings. More readings give a more stable
  *       estimation, but react more slowly and need more time to start.
  *   AV  Average count, 1 .. 120 periods of the moving average.
  *   UN  Unit, Celsius or Fahrenheit. Applies to the whole watch.

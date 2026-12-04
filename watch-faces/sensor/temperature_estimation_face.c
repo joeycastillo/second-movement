@@ -35,6 +35,7 @@
 // Constants for showing the estimated temperature
 #define TEMPERATURE_ESTIMATION_BUFFER_SIZE_MAX 120 //max buffer size for temperature values
 #define TEMPERATURE_ESTIMATION_AVERAGING_MAX 120 //max sample count for averaging
+#define TEMPERATURE_ESTIMATION_MIN_SAMPLES 10 //minimum number of buffered samples before the first estimate is shown.
 
 // Constants for coefficient calculation
 #define TEMPERATURE_ESTIMATION_CALCULATION_EQUILIBRIUM_MINUTES 5 //defines how long the temperature shall be constant to determine that equilibrium has been reached.
@@ -74,7 +75,8 @@ static void temperature_estimation_face_add_to_rolling_buffer(temperature_estima
 // Calculation of ambient temperature
 // ---------------------------
 
-/// @brief calculate ambient temperature with a closed-form least squares solution of Newton's law of cooling, performing a linear regression on the linearized exponential temperature curve
+/// @brief calculate ambient temperature with a closed-form least squares solution of Newton's law of cooling, 
+//         performing a linear regression on the linearized exponential temperature curve
 static float temperature_estimation_face_calculate_ambient_temperature(temperature_estimation_rolling_buffer_t *buffer, float coefficient) {
     const float alpha = expf(-coefficient); // dt = 1s
     float numerator = 0.0f;
@@ -94,9 +96,9 @@ static float temperature_estimation_face_calculate_ambient_temperature(temperatu
     return denominator <= 0.0f ? t0 : (numerator / denominator);
 }
 
-/// @brief calculate the exponential moving average of the ambient temperature and the error of the ambient temperature
+/// @brief calculate the exponential moving average of the ambient temperature, and the error of the ambient temperature
 static void temperature_estimation_face_calculate_ema(temperature_estimation_state_t *state) {
-    if (state->buffer.length > 1) {
+    if (state->buffer.length >= TEMPERATURE_ESTIMATION_MIN_SAMPLES) { 
         float ambient_temperature = temperature_estimation_face_calculate_ambient_temperature(&state->buffer, state->coefficient);
         float alpha = 2.0f / (state->average_count + 1); // Alpha = 2 / (N + 1), where N is the number of periods
         state->ema = state->ema == -999 ? ambient_temperature : ((ambient_temperature * alpha) + (state->ema * (1 - alpha))); //EMA = (Value * Alpha) + (EMA_Before * (1 - Alpha))        
@@ -111,7 +113,7 @@ static void temperature_estimation_face_calculate_ema(temperature_estimation_sta
 // ---------------------------
 
 /// @brief calculate heat transfer coefficient of Newtons law of cooling, using all points and performing a linear regression of the transformed logarithmic curve
-/// @return the coefficient, or 0 if the data does not allow a valid one (e.g. too few usable points or no cooling)
+/// @return the coefficient, or 0 if the data does not allow a valid one (e.g. too few usable points)
 static float temperature_estimation_face_calculate_coefficient_with_linear_regression(temperature_estimation_rolling_buffer_t *buffer, int ambient_temp_cnt, int ignore_start_cnt, float ignore_delta_temp) {
     //determine ambient temperature
     float temp_ambient = 0;
@@ -285,7 +287,7 @@ static bool temperature_estimation_face_display_settings(temperature_estimation_
 /// @param forward true to increment, false to decrement
 static void temperature_estimation_face_advance_settings(temperature_estimation_state_t *state) {
     if (state->settings_state == 0) { //buffer size
-        state->buffer_size = state->buffer_size + 1 > TEMPERATURE_ESTIMATION_BUFFER_SIZE_MAX ? 2 : state->buffer_size + 1;
+        state->buffer_size = state->buffer_size + 1 > TEMPERATURE_ESTIMATION_BUFFER_SIZE_MAX ? TEMPERATURE_ESTIMATION_MIN_SAMPLES : state->buffer_size + 1;
     } else if (state->settings_state == 1) { //average count
         state->average_count = state->average_count + 1 > TEMPERATURE_ESTIMATION_AVERAGING_MAX ? 1 : state->average_count + 1;
     } else if (state->settings_state == 2) { //units
