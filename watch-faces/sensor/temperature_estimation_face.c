@@ -310,6 +310,7 @@ static void temperature_estimation_face_advance_settings(temperature_estimation_
 
 /// @brief (re)start temperature logging or coefficient calculation
 static void temperature_estimation_face_start_logging(temperature_estimation_state_t *state, bool coefficient_calculation) {
+    watch_clear_indicator(WATCH_INDICATOR_LAP);
     if (coefficient_calculation) {
         temperature_estimation_face_init_rolling_buffer(&state->buffer, TEMPERATURE_ESTIMATION_BUFFER_SIZE_MAX);
         state->show_real_temperature = false;
@@ -373,6 +374,9 @@ bool temperature_estimation_face_loop(movement_event_t event, void *context) {
                     temperature_estimation_face_add_to_rolling_buffer(&state->buffer, movement_get_temperature()); 
                     temperature_estimation_face_calculate_ema(state);
                     temperature_estimation_face_update_display(state, state->show_real_temperature || state->ema == -999 ? state->buffer.data[state->buffer.head_index] : state->ema);
+                    
+                    if(state->buffer.length >= TEMPERATURE_ESTIMATION_MIN_SAMPLES * 2 && state->ema_error < 0.35) watch_set_indicator(WATCH_INDICATOR_LAP);
+                    else watch_clear_indicator(WATCH_INDICATOR_LAP);
                     break;
                 case temperature_estimation_coefficient:
                         if(watch_rtc_get_date_time().unit.second % 2) watch_set_indicator(WATCH_INDICATOR_SIGNAL);
@@ -426,6 +430,7 @@ bool temperature_estimation_face_loop(movement_event_t event, void *context) {
                 case temperature_estimation_waiting: //fallthrough
                 case temperature_estimation_running: //enter settings
                     state->mode = temperature_estimation_setting;
+                    watch_clear_indicator(WATCH_INDICATOR_LAP);
                     state->settings_state = 0;
                     state->start_coefficient_calculation = false;
                     state->quick_ticks_running = false;
