@@ -77,7 +77,7 @@ static void draw_time(meridien_state_t *state, bool force) {
         time = watch_utility_date_time_from_unix_time(utc, 900 * state->quarters);
     }
     clear_mode();
-    watch_display_text(WATCH_POSITION_TOP_LEFT, !state->travel ? "LO" : (state->quarters ? "TZ" : "UT"));
+    watch_display_text(WATCH_POSITION_TOP_LEFT, !state->travel ? "LO" : (state->quarters ? "TZ" : "Ut"));
     // Second Movement returns a zero value when an offset crosses the RTC's
     // supported year range (2020–2083).
     if (!time.reg) {
@@ -99,6 +99,7 @@ static void draw_time(meridien_state_t *state, bool force) {
     if (mode != MOVEMENT_CLOCK_MODE_024H && hours[0] == '0') hours[0] = ' ';
     two_digits(mins, time.unit.minute);
     two_digits(day, time.unit.day);
+    if (day[0] == '0') day[0] = ' '; // The classic LCD has a partial tens digit here.
     watch_display_text(WATCH_POSITION_TOP_RIGHT, day);
     watch_display_text(WATCH_POSITION_HOURS, hours);
     watch_display_text(WATCH_POSITION_MINUTES, mins);

@@ -26,7 +26,7 @@
 
 /*
  * Meridien by Norulab. ALARM switches between local time (LO) and a fixed
- * travel zone (UT for UTC, TZ for an offset). The upper right is its date.
+ * travel zone (Ut for UTC, TZ for an offset). The upper right is its date.
  * Hold ALARM to edit. ALARM adds 15 minutes; LIGHT subtracts 15 minutes.
  * Hold ALARM again to save. E and W mean east and west of UTC.
  */
