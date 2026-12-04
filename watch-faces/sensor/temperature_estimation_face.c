@@ -100,7 +100,8 @@ static float temperature_estimation_face_calculate_ambient_temperature(temperatu
 /// @brief calculate the exponential moving average of the ambient temperature, and the error of the ambient temperature
 static void temperature_estimation_face_calculate_ema(temperature_estimation_state_t *state) {
     temperature_estimation_rolling_buffer_t *buffer = &state->buffer;
-    if (buffer->length > 0 && (state->ema != -999 || buffer->length == buffer->max || fabsf(buffer->data[buffer->head_index] - buffer->data[0]) > TEMPERATURE_ESTIMATION_START_DELTA)) {
+    int oldest_index = buffer->length == buffer->max ? (buffer->head_index + 1) % buffer->max : 0;
+    if (buffer->length > 0 && (state->ema != -999 || buffer->length == buffer->max || fabsf(buffer->data[buffer->head_index] - buffer->data[oldest_index]) >= TEMPERATURE_ESTIMATION_START_DELTA)) {
         // start determining ambient temperature when we collected enough samples for a first estimation
         float ambient_temperature = temperature_estimation_face_calculate_ambient_temperature(&state->buffer, state->coefficient);
         float alpha = 2.0f / (state->average_count + 1); // Alpha = 2 / (N + 1), where N is the number of periods

@@ -38,9 +38,9 @@
  * ESTIMATION
  *
  *   1. While running, the face takes one sensor reading per second and keeps
- *      the most recent BUF readings in a rolling buffer. Until the buffer
- *      holds 10 readings, the raw sensor
- *      temperature is shown under the EST label.
+ *      the most recent BUF readings in a rolling buffer. Estimation starts
+ *      when the first and latest readings differ by more than 0.2 C, or
+ *      when the buffer fills. Until then, EST shows the raw temperature.
  *
  *   2. Every second, the ambient temperature is calculated from the buffer with a
  *      least-squares fit of Newton's law of cooling, using the stored heat
@@ -59,8 +59,10 @@
  *        means that the estimation is not yet stable.
  *   COE  Top left. Coefficient calculation is running or being edited.
  *
- *   The SIGNAL indicator blinks while measuring. Temperatures are shown in
- *   Celsius or Fahrenheit, depending on the UNI setting.
+ *   The SIGNAL indicator blinks while measuring. LAP indicates an estimate
+ *   with error below 0.35 C continuously for more than a minute.
+ *   Temperatures are shown in Celsius or Fahrenheit, depending on the UNI
+ *   setting.
  *
  * COEFFICIENT CALCULATION
  *
@@ -104,9 +106,8 @@
  *   ALARM long press changes it quickly. The selected value blinks.
  *   After the last setting, logging is started.
  *
- *   BU  Buffer size, 10 .. 120 readings. More readings give a more stable
- *       estimation, but react more slowly and need more time to start.
- *   AV  Average count, 1 .. 120 periods of the moving average.
+ *   BU  Buffer size, more readings give a more stable estimation, but reacts more slowly.
+ *   AV  Average count, periods of the moving average.
  *   UN  Unit, Celsius or Fahrenheit. Applies to the whole watch.
  *   CO  Heat transfer coefficient, one digit at a time (6 digits, 0.00000
  *       .. 9.99999).
@@ -131,6 +132,7 @@ typedef struct {
     temperature_estimation_rolling_buffer_t buffer; // rolling buffer holding recent raw temperature samples
     float ema;                          // exponential moving average of the calculated ambient temperatures
     float ema_error;                    // exponential moving average of the deviation of ema and the calculated ambient temperature
+    int8_t stable_seconds;              // seconds of stable error; -1 before the first stable reading
     temperature_estimation_mode_t mode; // current mode (waiting, running, setting, coefficient calculation, ...)
     uint8_t settings_state;             // selected setting when in settings mode
     bool show_real_temperature;         // if true: show the raw temperature, not the estimated one 
