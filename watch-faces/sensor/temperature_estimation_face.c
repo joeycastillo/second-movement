@@ -29,8 +29,8 @@
 
 // Default initial values
 #define TEMPERATURE_ESTIMATION_DEFAULT_COEFFICIENT 0.002F //default coefficient
-#define TEMPERATURE_ESTIMATION_DEFAULT_BUFFER_SIZE 120 //default buffer size for temperature values
-#define TEMPERATURE_ESTIMATION_DEFAULT_AVERAGE_COUNT 60 //default sample count for averaging
+#define TEMPERATURE_ESTIMATION_DEFAULT_BUFFER_SIZE 60 //default buffer size for temperature values
+#define TEMPERATURE_ESTIMATION_DEFAULT_AVERAGE_COUNT 45 //default sample count for averaging
 
 // Constants for showing the estimated temperature
 #define TEMPERATURE_ESTIMATION_BUFFER_SIZE_MAX 120 //max buffer size for temperature values
