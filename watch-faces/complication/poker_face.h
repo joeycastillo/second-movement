@@ -59,14 +59,21 @@
  * | Value   |2|3|4|5|6|7|8|9|10|J|Q|K|A|
  * | Display |2|3|4|5|6|7|8|9| 0|J|q|K|a|
  * 
- * Winning hand from 100,000 simulations with deck of 2-9:
- *   HIGH_CARD           17.5%
- *   ONE_PAIR            52.6%
- *   TWO_PAIR            19.7%
- *   STRAIGHT             4.3%
- *   THREE_OF_A_KIND      3.9%
- *   FULL_HOUSE           1.7%
- *   FOUR_OF_A_KIND       0.2%
+ * Winning hand from 1,000,000 simulations with deck of 2-9:
+ * Using opponeny's method for swapping cards
+ * HIGH_CARD             10.1%
+ * ONE_PAIR              54.1%
+ * TWO_PAIR              18.9%
+ * STRAIGHT              11.1%
+ * THREE_OF_A_KIND        3.9%
+ * FULL_HOUSE             1.7%
+ * FOUR_OF_A_KIND         0.3%
+ * 
+ * High Card Results:
+ * 9                     76.0%
+ * 8                     20.3%
+ * 7                      3.7%
+ * 2-6                    0.0%
  */
 
 

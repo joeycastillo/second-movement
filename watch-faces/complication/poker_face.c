@@ -558,20 +558,22 @@ static void opponent_decisions(hand_info_t *hand_info) {
             }
         }
         break;
-    default:
+    case PO_HIGH_CARD:
     {
         uint8_t not_in_straight_idx = is_one_card_away_from_straight(hand_info->hand);
         if (not_in_straight_idx != POKER_HAND_SIZE) {
             hand_info->cards_to_swap[not_in_straight_idx] = true;
             break;
         }
+    }
+    // fall through
+    default:
         for (uint8_t i=0; i<POKER_HAND_SIZE; i++) {
             if (!hand_info->hand_rank_cards[i] && hand_info->hand[i] < AI_MIN_CARD_KEEP) {
                 hand_info->cards_to_swap[i] = true;
             }
         }
         break;
-    }
     }
 }
 
