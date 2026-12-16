@@ -1,7 +1,7 @@
 /*
  * MIT License
  *
- * Copyright (c) 2025 Mitch42
+ * Copyright (c) 2026 Mitch
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -27,91 +27,47 @@
 #include "movement.h"
 
 /*
- * TEMPERATURE ESTIMATION
+ * Temperature estimation face
  *
- * A watch worn on the wrist is warmed by the body, so its temperature sensor
- * reads too high. This face compensates for that: it records the sensor
- * readings and uses Newton's law of cooling to estimate the ambient
- * temperature the watch is converging to, long before the sensor itself
- * has reached it.
+ * This face estimates the ambient temperature while the sensor is still in cooldown or heatup phase.
+ * It's using Newtons Law of Cooling to calculate the end value of a falling/rising temperature curve.
+ * The coefficient that the law requires is a property of the watch hardware, and can be determined by the program.
  *
- * ESTIMATION
- *
- *   1. While running, the face takes one sensor reading per second and keeps
- *      the most recent BUF readings in a rolling buffer. Estimation starts
- *      when the first and latest readings differ by more than 0.2 C, or
- *      when the buffer fills. Until then, EST shows the raw temperature.
- *
- *   2. Every second, the ambient temperature is calculated from the buffer with a
- *      least-squares fit of Newton's law of cooling, using the stored heat
- *      transfer coefficient.
- *
- *   3. The calculated ambient temperatures are smoothed with an exponential
- *      moving average over AVG periods. This is the estimated ambient
- *      temperature that is displayed. The moving average of its deviation from
- *      the calculated ambient temperatures is shown as the error.
- *
- * DISPLAY
- *
- *   TEM  Top left. Showing the raw sensor temperature.
- *   EST  Top left. Showing the estimated ambient temperature. The top right
- *        shows the error in tenths of a degree (99 max). A large number
- *        means that the estimation is not yet stable.
- *   COE  Top left. Coefficient calculation is running or being edited.
- *
- *   The SIGNAL indicator blinks while measuring. LAP indicates an estimate
- *   with error below 0.35 C continuously for more than a minute.
- *   Temperatures are shown in Celsius or Fahrenheit, depending on the UNI
- *   setting.
- *
- * COEFFICIENT CALCULATION
- *
- *   The heat transfer coefficient depends on the watch and how it is worn, so
- *   it can be measured. Take the watch off the wrist, warm it up, and start
- *   the calculation.
- *
- *   1. One reading per minute is stored (up to 120 minutes). The top right
- *      shows the number of stored readings.
- *
- *   2. After at least 5 minutes, the watch checks whether the temperature has
- *      been constant (max-min <= 0.1 degrees) for the last 5 minutes. If so,
- *      the watch has reached the ambient temperature.
- *
- *   3. The coefficient is then calculated by a linear regression of the
- *      logarithmic cooling curve. The first 5 minutes and all readings
- *      within 2 degrees of the ambient temperature are ignored, because the
- *      heat flow is unstable there. The result is stored and shown with
- *      5 decimal places, limited to 0 .. 9.99999.
- *
- *   If the buffer fills up before equilibrium is reached, FULL is shown
- *   and the old coefficient is kept. If the readings do not allow a valid
- *   coefficient (for example the watch already was at ambient temperature,
- *   so too few readings remain), FAIL is shown and the old coefficient is
- *   kept.
- *
+ * MODES:
+ * - TE: Raw sensor temperature
+ * - ET: Estimated ambient temperature
+ * - CO: Heat transfer coefficient calculation
+ * 
+ * Temperature: 
+ * In this mode the raw sensor temperature is displayed, similar to the temperature_display_face.
+ * 
+ * Estimated Temperature:
+ * In this mode the estimated ambient temperature is displayed.
+ * The top right shows the estimate error. If it's <= 3, the estimate is considered stable.
+ * If a stable estimation is maintained for one minute, LAP is shown.
+ * 
+ * Coefficient Calculation:
+ * In this mode the watch calculates the heat transfer coefficient required for the estimation. Default is 0.002 
+ * For the calculation you need to put the watch in a stable environment which has a different temperature than the watch.
+ * For example, you can take it off your wrist at ~30°C and place it in a room at ~20°C.
+ * Then start the coefficient calculation, and don't move the watch until it finishes (30-45 minutes, timeout is 120 minutes)
+ * The watch will record the cooldown curve until the temperature stabilizes, 
+ * and then show the calculated heat transfer coefficient.
+ * 
  * BUTTONS
  *
- *   ALARM press       Toggle between raw (TEM) and estimated (EST) temperature.
- *                     When stopped (FULL / finished coefficient calculation),
- *                     restart temperature logging.
- *   ALARM long press  Restart logging and clear the buffer. During coefficient
- *                     calculation: abort it and start logging.
+ *   ALARM press       Toggle TM/ET. 
+ *   ALARM long press  Restart logging and clear the buffer.             
  *   LIGHT press       Turn on the LED.
- *   LIGHT long press  Open settings. In settings: leave them and start
- *                     logging, or the coefficient calculation if selected.
+ *   LIGHT long press  Enter/leave settings.
  *
  * SETTINGS
  *
- *   LIGHT press steps through the settings, ALARM press changes the value,
- *   ALARM long press changes it quickly. The selected value blinks.
- *   After the last setting, logging is started.
- *
- *   BU  Buffer size, more readings give a more stable estimation, but reacts more slowly.
- *   AV  Average count, periods of the moving average.
- *   UN  Unit, Celsius or Fahrenheit. Applies to the whole watch.
- *   CO  Heat transfer coefficient, one digit at a time (6 digits, 0.00000
- *       .. 9.99999).
- *   CO  CALC, y/n. Start the coefficient calculation when leaving settings.
+ *   BUF  Buffer size: more gives more accurate estimates but slower response to changes (default 60)
+ *   AVG  Moving average period: more gives smoother estimates but slower response to changes (default 45)
+ *   UNI  Celsius or Fahrenheit. Applies to the whole watch.
+ *   COE  Heat transfer coefficient (0.00000 to 9.99999) (default 0.00200)
+ *   CALC Start coefficient calculation (y/n).
  */
 
 typedef enum {

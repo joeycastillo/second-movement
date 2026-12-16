@@ -106,6 +106,7 @@ static void temperature_estimation_face_calculate_ema(temperature_estimation_sta
         float ambient_temperature = temperature_estimation_face_calculate_ambient_temperature(&state->buffer, state->coefficient);
         float alpha = 2.0f / (state->average_count + 1); // Alpha = 2 / (N + 1), where N is the number of periods
         state->ema = state->ema == -999 ? ambient_temperature : ((ambient_temperature * alpha) + (state->ema * (1 - alpha))); //EMA = (Value * Alpha) + (EMA_Before * (1 - Alpha))        
+        // calculate ema of error
         float error = fabs(state->ema - ambient_temperature);
         alpha = 2.0f / (30 + 1); // Alpha = 2 / (N + 1), where N is the number of periods (TODO: currently fixed at 30)
         state->ema_error = state->ema_error == -999 ? error : ((error * alpha) + (state->ema_error * (1 - alpha))); //EMA = (Value * Alpha) + (EMA_Before * (1 - Alpha))       
@@ -117,9 +118,13 @@ static void temperature_estimation_face_calculate_ema(temperature_estimation_sta
 // ---------------------------
 
 /// @brief calculate heat transfer coefficient of Newtons law of cooling, using all points and performing a linear regression of the transformed logarithmic curve
+/// @param buffer the rolling buffer containing temperature readings
+/// @param ambient_temp_cnt for how many minutes was the temperature stable when the coefficient calculation was finished
+/// @param ignore_start_cnt number of initial readings to ignore (the first minutes are considered unstable)
+/// @param ignore_delta_temp temperature difference to stop considering further points (the samples near the ambient temperature are unstable)
 /// @return the coefficient, or 0 if the data does not allow a valid one (e.g. too few usable points)
 static float temperature_estimation_face_calculate_coefficient_with_linear_regression(temperature_estimation_rolling_buffer_t *buffer, int ambient_temp_cnt, int ignore_start_cnt, float ignore_delta_temp) {
-    //determine ambient temperature
+    //the last n readings are used for telling the ambient temperature
     float temp_ambient = 0;
     for (int i = buffer->length - ambient_temp_cnt; i < buffer->length; i++) {
         temp_ambient += buffer->data[i];
@@ -146,6 +151,7 @@ static float temperature_estimation_face_calculate_coefficient_with_linear_regre
         }
     }
 
+    //calculate the slope of the linear regression line, which corresponds to the negative of the heat transfer coefficient
     float denominator = n * sum_xx - sum_x * sum_x; // 0 if n < 2
     if (denominator == 0) return 0;
     float result = -((n * sum_xy - sum_x * sum_y) / denominator);
@@ -200,6 +206,7 @@ static void temperature_estimation_face_update_display(temperature_estimation_st
         //WATCH_POSITION_TOP_RIGHT   
         sprintf(buf, "%2d", state->buffer.length);   
         watch_display_text(WATCH_POSITION_TOP_RIGHT, buf);
+
     } else if (state->mode == temperature_estimation_running) {
         //WATCH_POSITION_BOTTOM
         if (temperature != -999) {
@@ -483,7 +490,7 @@ bool temperature_estimation_face_loop(movement_event_t event, void *context) {
             break;
         case EVENT_ALARM_LONG_PRESS:
             switch (state->mode) {
-                case temperature_estimation_coefficient: // stop logging
+                case temperature_estimation_coefficient: // stop coefficient calculation
                     temperature_estimation_face_start_logging(state, false);
                     break;
                 case temperature_estimation_setting: // quick settings
@@ -515,7 +522,5 @@ bool temperature_estimation_face_loop(movement_event_t event, void *context) {
 
 void temperature_estimation_face_resign(void *context) {
     (void) context;
-
-    // handle any cleanup before your watch face goes off-screen.
 }
 
