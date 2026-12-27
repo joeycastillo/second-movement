@@ -31,9 +31,9 @@ void irq_handler_system(void) {
         // Set the voltage regulator to work at low system voltage before we hit 2.5 V
         // This voltage regulator can carry us down to 1.62 volts as the battery drains.
         SUPC->VREG.bit.LPEFF = 0;
-        // clear the interrupt condition
+        // disable the brownout detector interrupt (TODO: add a second, "power critical" brownout condition?)
         SUPC->INTENCLR.bit.BOD33DET = 1;
-        // and disable the brownout detector (TODO: add a second, "power critical" brownout condition?)
-        SUPC->INTFLAG.reg &= ~SUPC_INTFLAG_BOD33DET;
+        // and clear the interrupt condition (flags are cleared by writing a 1)
+        SUPC->INTFLAG.reg = SUPC_INTFLAG_BOD33DET;
     }
 }
