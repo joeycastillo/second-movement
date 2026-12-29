@@ -207,7 +207,8 @@ static void sidereal_time_display_all() {
     double lon = (double)movement_location.bit.longitude / 100.0;
 
     double lst = gmst + (lon / 15.0);
-    while (lst > 24) { lst -= 24; }
+    while (lst < 0) { lst += 24; }
+    while (lst >= 24) { lst -= 24; }
 
     uint8_t sid_hour = (int)lst;
     double minute_second = (lst - sid_hour)*60;
