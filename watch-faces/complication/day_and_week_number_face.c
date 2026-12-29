@@ -60,7 +60,7 @@
 
 static uint8_t watch_utility_get_iso8601_weeknumber(uint16_t year, uint8_t month, uint8_t day) {
     // Day of year (1-based)
-    int doy = watch_utility_days_since_new_year(year, month, day) + 1;
+    int doy = watch_utility_days_since_new_year(year, month, day);
 
     // ISO weekday: Monday=1 ... Sunday=7
     int weekday = watch_utility_get_iso8601_weekday_number(year, month, day);
